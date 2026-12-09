@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { Download, FileJson, PlusCircle, Trash2, Upload } from 'lucide-react';
+import { Delete, Download, FileJson, Trash2, Upload } from 'lucide-react';
 import { calculateFleetWeeklySplit } from '../domain/engine';
-import { formatKz, formatUsd, LEDGER_CATEGORY_LABELS } from '../domain/format';
+import { formatKz, formatKzCompact, formatUsd, LEDGER_CATEGORY_LABELS } from '../domain/format';
 import type { BusinessItem, LedgerCategory, LedgerEntry } from '../domain/types';
 
 interface LedgerTabProps {
@@ -15,6 +15,41 @@ interface LedgerTabProps {
   onImportJson: (text: string) => void;
 }
 
+const QUICK_AMOUNTS = [
+  { label: '125k', value: 125_000 },
+  { label: '250k', value: 250_000 },
+  { label: '500k', value: 500_000 },
+  { label: '750k', value: 750_000 },
+  { label: '1,5M', value: 1_500_000 },
+];
+
+const SHORT_CAT_LABELS: Record<LedgerCategory, string> = {
+  salario_aporte: 'Salário',
+  frota_receita: 'Frota 50/50',
+  negocio_receita: 'Negócio',
+  manutencao_frota: 'Manutenção',
+  aporte_bodiva: 'BODIVA',
+  remessa_usd: 'SWIFT USD',
+  dividendo_juro: 'Dividendos',
+};
+
+function txAvatarStyle(cat: LedgerCategory): { initials: string; cls: string } {
+  switch (cat) {
+    case 'salario_aporte':
+      return { initials: 'SL', cls: 'tx-avatar-teal' };
+    case 'frota_receita':
+      return { initials: 'FR', cls: 'tx-avatar-lime' };
+    case 'negocio_receita':
+      return { initials: 'NG', cls: 'tx-avatar-dark' };
+    case 'manutencao_frota':
+      return { initials: 'MN', cls: 'tx-avatar-danger' };
+    case 'remessa_usd':
+      return { initials: 'US', cls: 'tx-avatar-dark' };
+    default:
+      return { initials: 'BD', cls: 'tx-avatar-teal' };
+  }
+}
+
 export function LedgerTab({
   ledger,
   businesses,
@@ -25,9 +60,10 @@ export function LedgerTab({
   onExportJson,
   onImportJson,
 }: LedgerTabProps) {
+  const [subView, setSubView] = useState<'keypad' | 'history'>('keypad');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [category, setCategory] = useState<LedgerCategory>('salario_aporte');
-  const [amountKz, setAmountKz] = useState('750000');
+  const [rawDigits, setRawDigits] = useState('750000');
   const [businessId, setBusinessId] = useState('');
   const [note, setNote] = useState('');
   const [autoSync, setAutoSync] = useState(true);
@@ -35,8 +71,26 @@ export function LedgerTab({
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const numericKz = Math.max(0, Number(amountKz) || 0);
+  const numericKz = Math.max(0, Number(rawDigits) || 0);
   const fleetPreview = category === 'frota_receita' ? calculateFleetWeeklySplit(numericKz) : null;
+
+  const handleKeyPress = (key: string) => {
+    if (key === 'del') {
+      setRawDigits((prev) => (prev.length <= 1 ? '0' : prev.slice(0, -1)));
+      return;
+    }
+    setRawDigits((prev) => {
+      const cleaned = prev === '0' ? '' : prev;
+      const next = `${cleaned}${key}`;
+      return next.length > 10 ? prev : next;
+    });
+  };
+
+  const handleSelectCategory = (next: LedgerCategory) => {
+    setCategory(next);
+    if (next === 'salario_aporte') setRawDigits('750000');
+    else if (next === 'frota_receita') setRawDigits('125000');
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,13 +100,17 @@ export function LedgerTab({
         date,
         category,
         amountKz: numericKz,
-        amountUsd: category === 'remessa_usd' ? Number((numericKz / Math.max(1, fxUsdKz)).toFixed(2)) : undefined,
+        amountUsd:
+          category === 'remessa_usd'
+            ? Number((numericKz / Math.max(1, fxUsdKz)).toFixed(2))
+            : undefined,
         businessId: businessId || undefined,
         note: note.trim() || LEDGER_CATEGORY_LABELS[category],
       },
       autoSync,
     );
     setNote('');
+    setSubView('history');
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,71 +131,123 @@ export function LedgerTab({
 
   return (
     <div className="stack">
-      {/* Quick Entry Form */}
-      <section className="card" aria-labelledby="ledger-form-title">
-        <h2 id="ledger-form-title" className="section-title" style={{ marginBlockEnd: '0.75rem' }}>
-          Novo Lançamento no Celular
-        </h2>
+      {/* Sub-view switcher (Keypad Entry vs Transaction History) */}
+      <div className="pill-tabs" role="group" aria-label="Alternar entre lançar valor e histórico">
+        <button
+          type="button"
+          className="pill-tab"
+          aria-pressed={subView === 'keypad'}
+          onClick={() => setSubView('keypad')}
+        >
+          Lançar Valor
+        </button>
+        <button
+          type="button"
+          className="pill-tab"
+          aria-pressed={subView === 'history'}
+          onClick={() => setSubView('history')}
+        >
+          Histórico ({ledger.length})
+        </button>
+      </div>
 
-        <form className="form-stack" onSubmit={handleSubmit}>
-          <div className="grid-2">
-            <div className="field">
-              <label htmlFor="tx-cat">Tipo de Lançamento</label>
-              <select
-                id="tx-cat"
-                value={category}
-                onChange={(e) => {
-                  const next = e.target.value as LedgerCategory;
-                  setCategory(next);
-                  if (next === 'salario_aporte') setAmountKz('750000');
-                  else if (next === 'frota_receita') setAmountKz('125000');
-                }}
+      {subView === 'keypad' ? (
+        <form className="stack" onSubmit={handleSubmit}>
+          {/* Category Pills */}
+          <div className="pill-tabs" role="group" aria-label="Categoria do lançamento">
+            {(Object.keys(SHORT_CAT_LABELS) as LedgerCategory[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className="pill-tab"
+                aria-pressed={category === k}
+                onClick={() => handleSelectCategory(k)}
               >
-                {(Object.keys(LEDGER_CATEGORY_LABELS) as LedgerCategory[]).map((k) => (
-                  <option key={k} value={k}>
-                    {LEDGER_CATEGORY_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="tx-date">Data</label>
-              <input
-                id="tx-date"
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
+                {SHORT_CAT_LABELS[k]}
+              </button>
+            ))}
           </div>
 
-          <div className="grid-2">
-            <div className="field">
-              <label htmlFor="tx-amount">Valor (Kz) *</label>
-              <input
-                id="tx-amount"
-                type="number"
-                inputMode="numeric"
-                required
-                min={1}
-                step={5000}
-                value={amountKz}
-                onChange={(e) => setAmountKz(e.target.value)}
-              />
-              {numericKz > 0 && (
-                <span className="field-hint num">
-                  ≈ {formatUsd(numericKz / Math.max(1, fxUsdKz), 2)} (a {fxUsdKz} Kz/US$)
-                </span>
-              )}
+          {/* Giant Amount Display + Quick Presets (Image 1 Top-Right Style!) */}
+          <section className="amount-display-box" aria-label="Valor do lançamento">
+            <div className="muted" style={{ fontWeight: 600, marginBlockEnd: '0.25rem' }}>
+              {LEDGER_CATEGORY_LABELS[category]}
+            </div>
+            <div className="amount-giant num">
+              <span>{numericKz.toLocaleString('pt-AO')}</span>
+              <span className="lime-caret" aria-hidden="true" />
+              <span style={{ fontSize: '1.15rem', color: 'var(--muted)', fontWeight: 700 }}>
+                Kz
+              </span>
+            </div>
+            <div className="muted num" style={{ marginBlockStart: '0.2rem' }}>
+              ≈ {formatUsd(numericKz / Math.max(1, fxUsdKz), 2)} · Introduza o valor
+            </div>
+
+            <div className="preset-row">
+              {QUICK_AMOUNTS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  className={`preset-chip ${numericKz === p.value ? 'is-selected' : ''}`}
+                  onClick={() => setRawDigits(String(p.value))}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Auto 50/50 Fleet Split Preview */}
+          {fleetPreview && (
+            <div className="grid-2">
+              <div className="card-flat" style={{ borderLeft: '4px solid var(--orange)' }}>
+                <div className="muted" style={{ fontSize: '0.74rem' }}>
+                  50% Conta Blindada
+                </div>
+                <strong className="num">{formatKz(fleetPreview.blindedTotalKz)}</strong>
+              </div>
+              <div className="card-flat" style={{ borderLeft: '4px solid var(--lime-deep)' }}>
+                <div className="muted" style={{ fontSize: '0.74rem' }}>
+                  50% Lucro Livre
+                </div>
+                <strong className="num" style={{ color: 'var(--lime-deep)' }}>
+                  {formatKz(fleetPreview.freeProfitKz)}
+                </strong>
+              </div>
+            </div>
+          )}
+
+          {/* Optional Note & Date */}
+          <div className="card" style={{ padding: '0.85rem' }}>
+            <div className="grid-2-responsive">
+              <div className="field">
+                <label htmlFor="tx-note">Descrição / Nota</label>
+                <input
+                  id="tx-note"
+                  type="text"
+                  placeholder="Ex.: Semana 12 Carro #1, Aporte BT..."
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="tx-date">Data</label>
+                <input
+                  id="tx-date"
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </div>
             </div>
 
             {(category === 'frota_receita' ||
               category === 'negocio_receita' ||
               category === 'manutencao_frota') && (
-              <div className="field">
-                <label htmlFor="tx-biz">Negócio / Carro Associado</label>
+              <div className="field" style={{ marginBlockStart: '0.65rem' }}>
+                <label htmlFor="tx-biz">Negócio / Carro</label>
                 <select
                   id="tx-biz"
                   value={businessId}
@@ -152,168 +262,169 @@ export function LedgerTab({
                 </select>
               </div>
             )}
+
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                fontSize: '0.8rem',
+                marginBlockStart: '0.65rem',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={autoSync}
+                onChange={(e) => setAutoSync(e.target.checked)}
+              />
+              Atualizar saldos BODIVA / Conta Blindada / SWIFT automaticamente
+            </label>
           </div>
 
-          {fleetPreview && (
-            <div className="split-grid">
-              <div className="split-cell" style={{ borderLeft: '4px solid var(--gold)' }}>
-                <span>50% → Conta Blindada Frota</span>
-                <strong className="num">{formatKz(fleetPreview.blindedTotalKz)}</strong>
-              </div>
-              <div className="split-cell" style={{ borderLeft: '4px solid var(--brand)' }}>
-                <span>50% → Lucro Livre (BODIVA)</span>
-                <strong className="num" style={{ color: 'var(--brand)' }}>
-                  {formatKz(fleetPreview.freeProfitKz)}
-                </strong>
-              </div>
-            </div>
-          )}
-
-          <div className="field">
-            <label htmlFor="tx-note">Nota / Referência</label>
-            <input
-              id="tx-note"
-              type="text"
-              placeholder="Ex.: Semana 12 Carro #1, Compra BT 182d, Envio SWIFT..."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={autoSync}
-              onChange={(e) => setAutoSync(e.target.checked)}
-            />
-            Atualizar automaticamente os saldos BODIVA / Conta Blindada / Lote SWIFT
-          </label>
-
-          <button type="submit" className="btn btn-primary">
-            <PlusCircle size={17} aria-hidden="true" />
-            Registar Lançamento
-          </button>
-        </form>
-      </section>
-
-      {/* Export & Backup Card */}
-      <section className="card" aria-labelledby="backup-title">
-        <h2 id="backup-title" className="section-title" style={{ marginBlockEnd: '0.35rem' }}>
-          Exportar Excel &amp; Backup do Celular
-        </h2>
-        <p className="muted" style={{ margin: '0 0 0.75rem' }}>
-          Os seus dados ficam guardados localmente no seu telemóvel. Faça backup JSON mensal ou
-          baixe o Excel atualizado a qualquer momento:
-        </p>
-
-        <div className="grid-3">
-          <button type="button" className="btn btn-primary" onClick={onExportExcel}>
-            <Download size={16} aria-hidden="true" />
-            Baixar Excel (.xlsx)
-          </button>
-          <button type="button" className="btn" onClick={onExportJson}>
-            <FileJson size={16} aria-hidden="true" />
-            Guardar Backup JSON
-          </button>
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
-            <Upload size={16} aria-hidden="true" />
-            Restaurar JSON
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            className="visually-hidden"
-            onChange={handleFileChange}
-          />
-        </div>
-
-        {importStatus && (
-          <p role="status" className="muted" style={{ marginBlockStart: '0.6rem', fontWeight: 600 }}>
-            {importStatus}
-          </p>
-        )}
-      </section>
-
-      {/* History List */}
-      <section className="card" aria-labelledby="history-title">
-        <div className="card-header">
-          <h2 id="history-title" className="section-title">
-            Histórico ({filtered.length})
-          </h2>
-          <select
-            aria-label="Filtrar lançamentos por categoria"
-            style={{ width: 'auto', minWidth: '170px' }}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as LedgerCategory | 'all')}
-          >
-            <option value="all">Todas as categorias</option>
-            {(Object.keys(LEDGER_CATEGORY_LABELS) as LedgerCategory[]).map((k) => (
-              <option key={k} value={k}>
-                {LEDGER_CATEGORY_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {filtered.length === 0 ? (
-          <p className="muted">Sem lançamentos registados nesta categoria ainda.</p>
-        ) : (
-          <div className="stack" style={{ gap: '0.55rem' }}>
-            {filtered.map((tx) => {
-              const isOutflow = tx.category === 'manutencao_frota';
-              return (
-                <div
-                  key={tx.id}
-                  className="row-between"
-                  style={{
-                    padding: '0.65rem 0.75rem',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--surface-alt)',
-                  }}
+          {/* Tactile Mobile Numeric Keypad (Image 1 Top-Right Style!) */}
+          <div className="card" style={{ padding: '0.75rem' }}>
+            <div className="keypad-grid" role="group" aria-label="Teclado numérico">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="key-btn num"
+                  onClick={() => handleKeyPress(k)}
                 >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span className={`badge ${isOutflow ? 'badge-danger' : 'badge-brand'}`}>
-                        {LEDGER_CATEGORY_LABELS[tx.category]}
-                      </span>
-                      <span className="muted num" style={{ fontSize: '0.75rem' }}>
-                        {tx.date}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.86rem', marginBlockStart: '0.2rem' }}>{tx.note}</div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <strong
-                      className="num"
-                      style={{ color: isOutflow ? 'var(--danger)' : 'var(--brand)', fontSize: '0.9rem' }}
-                    >
-                      {isOutflow ? '-' : '+'}
-                      {formatKz(tx.amountKz)}
-                    </strong>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      aria-label="Apagar lançamento"
-                      onClick={() => onDeleteEntry(tx.id)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                  {k}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="key-btn"
+                aria-label="Apagar último dígito"
+                onClick={() => handleKeyPress('del')}
+              >
+                <Delete size={20} aria-hidden="true" />
+              </button>
+            </div>
+
+            <button type="submit" className="btn btn-primary btn-lg">
+              Registar {formatKzCompact(numericKz)}
+            </button>
           </div>
-        )}
-      </section>
+        </form>
+      ) : (
+        <div className="stack">
+          {/* Filter Pills (Image 1 Bottom-Right Style!) */}
+          <div className="pill-tabs" role="group" aria-label="Filtrar histórico">
+            <button
+              type="button"
+              className="pill-tab"
+              aria-pressed={filter === 'all'}
+              onClick={() => setFilter('all')}
+            >
+              Todos
+            </button>
+            {(Object.keys(SHORT_CAT_LABELS) as LedgerCategory[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className="pill-tab"
+                aria-pressed={filter === k}
+                onClick={() => setFilter(k)}
+              >
+                {SHORT_CAT_LABELS[k]}
+              </button>
+            ))}
+          </div>
+
+          {/* Transaction History Card */}
+          <section className="card" aria-label="Histórico de lançamentos">
+            <div className="section-head">
+              <h2 className="section-title">Histórico de Movimentos</h2>
+              <span className="badge badge-neutral num">{filtered.length}</span>
+            </div>
+
+            {filtered.length === 0 ? (
+              <p className="muted">Sem movimentos nesta categoria.</p>
+            ) : (
+              <div>
+                {filtered.map((tx) => {
+                  const isOut = tx.category === 'manutencao_frota';
+                  const av = txAvatarStyle(tx.category);
+                  return (
+                    <div key={tx.id} className="tx-row">
+                      <div className="tx-left">
+                        <div className={`tx-avatar ${av.cls}`} aria-hidden="true">
+                          {av.initials}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="tx-title">{tx.note}</div>
+                          <div className="tx-sub num">
+                            {tx.date} · {SHORT_CAT_LABELS[tx.category]}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <div className="tx-right">
+                          <span
+                            className={`tx-amount num ${isOut ? 'tx-amount-out' : 'tx-amount-in'}`}
+                          >
+                            {isOut ? '-' : '+'}
+                            {formatKzCompact(tx.amountKz)}
+                          </span>
+                          <span className="tx-sub">{isOut ? 'Saída' : 'Entrada'}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          aria-label="Apagar movimento"
+                          onClick={() => onDeleteEntry(tx.id)}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Export & Backup Card */}
+          <section className="card" aria-labelledby="backup-title">
+            <h2 id="backup-title" className="section-title" style={{ marginBlockEnd: '0.25rem' }}>
+              Excel &amp; Backup do Telemóvel
+            </h2>
+            <p className="muted" style={{ margin: '0 0 0.75rem' }}>
+              Os dados ficam guardados no seu telemóvel. Exporte para Excel ou guarde cópia JSON:
+            </p>
+            <div className="grid-3">
+              <button type="button" className="btn btn-primary" onClick={onExportExcel}>
+                <Download size={16} aria-hidden="true" />
+                Excel (.xlsx)
+              </button>
+              <button type="button" className="btn" onClick={onExportJson}>
+                <FileJson size={16} aria-hidden="true" />
+                Backup JSON
+              </button>
+              <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+                <Upload size={16} aria-hidden="true" />
+                Restaurar
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                className="visually-hidden"
+                onChange={handleFileChange}
+              />
+            </div>
+            {importStatus && (
+              <p role="status" className="muted" style={{ marginBlockStart: '0.6rem', fontWeight: 700 }}>
+                {importStatus}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

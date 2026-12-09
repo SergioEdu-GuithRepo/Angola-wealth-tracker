@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
   Briefcase,
-  LayoutDashboard,
+  Home,
   Moon,
-  PlusSquare,
-  SlidersHorizontal,
+  Plus,
+  Settings,
   Sun,
   Wallet,
   X,
@@ -37,17 +38,24 @@ import type {
   UsdHolding,
 } from './domain/types';
 
-type TabKey = 'dashboard' | 'businesses' | 'portfolio' | 'simulator' | 'ledger';
+type TabKey = 'dashboard' | 'simulator' | 'ledger' | 'businesses' | 'portfolio';
+
+const TAB_TITLES: Record<TabKey, string> = {
+  dashboard: 'Minha Conta',
+  simulator: 'Estatísticas',
+  ledger: 'Lançar & Histórico',
+  businesses: 'Negócios Locais',
+  portfolio: 'Carteira Kz · USD',
+};
 
 export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
-  const [theme, setTheme] = useState<'auto' | 'light' | 'dark'>('auto');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [toast, setToast] = useState<string | null>(null);
 
   const settingsDialogRef = useRef<HTMLDialogElement>(null);
 
-  // Settings draft fields
   const [draftSalary, setDraftSalary] = useState(String(state.config.monthlySalaryKz));
   const [draftSavings, setDraftSavings] = useState(String(state.config.monthlySavingsKz));
   const [draftFx, setDraftFx] = useState(String(state.config.fxUsdKz));
@@ -61,12 +69,7 @@ export function App() {
   }, [state]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'auto') {
-      root.removeAttribute('data-theme');
-    } else {
-      root.setAttribute('data-theme', theme);
-    }
+    document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
   const showToast = (msg: string) => {
@@ -79,6 +82,11 @@ export function App() {
     () => runWealthSimulation(state.config.simulator, state.config.fxUsdKz),
     [state.config.simulator, state.config.fxUsdKz],
   );
+
+  const alertCount =
+    (summary.emergencyProgressPct < 100 ? 1 : 0) +
+    (summary.usEstateTaxWarning ? 1 : 0) +
+    (summary.swiftReadyToSend ? 1 : 0);
 
   const openSettings = () => {
     setDraftSalary(String(state.config.monthlySalaryKz));
@@ -114,7 +122,7 @@ export function App() {
       config: nextConfig,
     }));
     settingsDialogRef.current?.close();
-    showToast('Configurações do plano atualizadas!');
+    showToast('Plano atualizado!');
   };
 
   const handleExportExcel = async () => {
@@ -127,11 +135,10 @@ export function App() {
   };
 
   const handleAddBusiness = (item: Omit<BusinessItem, 'id'>) => {
-    const id = `biz-${Date.now()}`;
     setState((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString().slice(0, 10),
-      businesses: [{ ...item, id }, ...prev.businesses],
+      businesses: [{ ...item, id: `biz-${Date.now()}` }, ...prev.businesses],
     }));
     showToast('Negócio adicionado!');
   };
@@ -213,8 +220,7 @@ export function App() {
   };
 
   const handleResetSimulator = () => {
-    const defaults = createDefaultState().config.simulator;
-    handleUpdateSimulator(defaults);
+    handleUpdateSimulator(createDefaultState().config.simulator);
     showToast('Simulador reposto para o plano de 750k Kz/mês.');
   };
 
@@ -255,7 +261,11 @@ export function App() {
           );
         } else if (entry.category === 'manutencao_frota') {
           nextBodiva = addToIndex(nextBodiva, fleetIdx, -entry.amountKz);
-        } else if (entry.category === 'negocio_receita' || entry.category === 'aporte_bodiva' || entry.category === 'dividendo_juro') {
+        } else if (
+          entry.category === 'negocio_receita' ||
+          entry.category === 'aporte_bodiva' ||
+          entry.category === 'dividendo_juro'
+        ) {
           nextBodiva = addToIndex(nextBodiva, btIdx >= 0 ? btIdx : emergIdx, entry.amountKz);
         } else if (entry.category === 'remessa_usd') {
           nextSwiftPool = Math.max(0, nextSwiftPool - entry.amountKz);
@@ -270,7 +280,7 @@ export function App() {
         ledger: [newTx, ...prev.ledger],
       };
     });
-    showToast('Lançamento registado!');
+    showToast('Movimento registado!');
   };
 
   const handleDeleteLedger = (id: string) => {
@@ -283,37 +293,45 @@ export function App() {
   const handleImportJson = (text: string) => {
     const imported = parseImportedStateJson(text);
     setState(imported);
-    showToast('Backup importado com sucesso!');
-  };
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    showToast('Backup importado!');
   };
 
   return (
     <div className="app-shell">
+      {/* Clean Neo-Fintech Top Header */}
       <header className="top-header">
-        <div className="brand-lockup">
-          <div className="brand-badge" aria-hidden="true">
+        <div className="user-greeting">
+          <div className="avatar-circle" aria-hidden="true">
             KZ
           </div>
           <div>
-            <h1 className="brand-title">Kwanza Wealth OS</h1>
-            <div className="brand-sub">Plano 3 Motores · Angola + Dólar</div>
+            <div className="greeting-kicker">Kwanza Wealth OS</div>
+            <h1 className="greeting-name">{TAB_TITLES[activeTab]}</h1>
           </div>
         </div>
+
         <div className="header-actions">
           <button
             type="button"
-            className="btn btn-sm"
-            onClick={toggleTheme}
+            className="icon-circle-btn"
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             aria-label="Alternar tema claro ou escuro"
           >
             {theme === 'dark' ? (
-              <Sun size={16} aria-hidden="true" />
+              <Sun size={18} aria-hidden="true" />
             ) : (
-              <Moon size={16} aria-hidden="true" />
+              <Moon size={18} aria-hidden="true" />
             )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-circle-btn"
+            onClick={openSettings}
+            aria-label="Ajustar premissas do plano"
+          >
+            <Settings size={18} aria-hidden="true" />
+            {alertCount > 0 && <span className="notif-dot">{alertCount}</span>}
           </button>
         </div>
       </header>
@@ -334,6 +352,29 @@ export function App() {
             onOpenSettings={openSettings}
             onExportExcel={handleExportExcel}
             onGoToTab={(t) => setActiveTab(t)}
+          />
+        )}
+
+        {activeTab === 'simulator' && (
+          <SimulatorTab
+            params={state.config.simulator}
+            fxUsdKz={state.config.fxUsdKz}
+            simulation={simulation}
+            onChangeParams={handleUpdateSimulator}
+            onResetDefaults={handleResetSimulator}
+          />
+        )}
+
+        {activeTab === 'ledger' && (
+          <LedgerTab
+            ledger={state.ledger}
+            businesses={state.businesses}
+            fxUsdKz={state.config.fxUsdKz}
+            onAddEntry={handleAddLedger}
+            onDeleteEntry={handleDeleteLedger}
+            onExportExcel={handleExportExcel}
+            onExportJson={() => exportStateAsJson(state)}
+            onImportJson={handleImportJson}
           />
         )}
 
@@ -361,39 +402,16 @@ export function App() {
             onUpdateSwiftPool={handleUpdateSwiftPool}
           />
         )}
-
-        {activeTab === 'simulator' && (
-          <SimulatorTab
-            params={state.config.simulator}
-            fxUsdKz={state.config.fxUsdKz}
-            simulation={simulation}
-            onChangeParams={handleUpdateSimulator}
-            onResetDefaults={handleResetSimulator}
-          />
-        )}
-
-        {activeTab === 'ledger' && (
-          <LedgerTab
-            ledger={state.ledger}
-            businesses={state.businesses}
-            fxUsdKz={state.config.fxUsdKz}
-            onAddEntry={handleAddLedger}
-            onDeleteEntry={handleDeleteLedger}
-            onExportExcel={handleExportExcel}
-            onExportJson={() => exportStateAsJson(state)}
-            onImportJson={handleImportJson}
-          />
-        )}
       </main>
 
-      {/* Native Accessible Modal Dialog for Plan Config */}
+      {/* Native Accessible Modal Dialog */}
       <dialog ref={settingsDialogRef} className="app-dialog" aria-labelledby="settings-title">
         <div className="dialog-inner">
           <div className="dialog-head">
-            <h1 id="settings-title">Ajustar Premissas do Plano</h1>
+            <h1 id="settings-title">Ajustar Premissas</h1>
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="icon-circle-btn"
               aria-label="Fechar configurações"
               onClick={() => settingsDialogRef.current?.close()}
             >
@@ -402,7 +420,7 @@ export function App() {
           </div>
 
           <form className="form-stack" onSubmit={handleSaveSettings}>
-            <div className="grid-2">
+            <div className="grid-2-responsive">
               <div className="field">
                 <label htmlFor="cfg-sal">Salário Mensal (Kz)</label>
                 <input
@@ -415,7 +433,7 @@ export function App() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="cfg-sav">Aporte Mensal Salário (Kz)</label>
+                <label htmlFor="cfg-sav">Aporte Salário (Kz)</label>
                 <input
                   id="cfg-sav"
                   type="number"
@@ -427,9 +445,9 @@ export function App() {
               </div>
             </div>
 
-            <div className="grid-2">
+            <div className="grid-2-responsive">
               <div className="field">
-                <label htmlFor="cfg-min">Meta Mínima Renda/mês (Kz)</label>
+                <label htmlFor="cfg-min">Meta Mínima/mês (Kz)</label>
                 <input
                   id="cfg-min"
                   type="number"
@@ -440,7 +458,7 @@ export function App() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="cfg-max">Meta Máxima Renda/mês (Kz)</label>
+                <label htmlFor="cfg-max">Meta Máxima/mês (Kz)</label>
                 <input
                   id="cfg-max"
                   type="number"
@@ -454,7 +472,7 @@ export function App() {
 
             <div className="grid-3">
               <div className="field">
-                <label htmlFor="cfg-fx">Câmbio (Kz/US$)</label>
+                <label htmlFor="cfg-fx">Câmbio Kz/US$</label>
                 <input
                   id="cfg-fx"
                   type="number"
@@ -465,7 +483,7 @@ export function App() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="cfg-swift">Taxa SWIFT (US$)</label>
+                <label htmlFor="cfg-swift">SWIFT (US$)</label>
                 <input
                   id="cfg-swift"
                   type="number"
@@ -476,7 +494,7 @@ export function App() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="cfg-batch">Lote Ideal SWIFT (US$)</label>
+                <label htmlFor="cfg-batch">Lote Alvo (US$)</label>
                 <input
                   id="cfg-batch"
                   type="number"
@@ -488,23 +506,14 @@ export function App() {
               </div>
             </div>
 
-            <div className="row-between" style={{ marginBlockStart: '0.5rem' }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => settingsDialogRef.current?.close()}
-              >
-                Cancelar
-              </button>
-              <button type="submit" className="btn btn-primary">
-                Guardar Alterações
-              </button>
-            </div>
+            <button type="submit" className="btn btn-primary btn-lg" style={{ marginBlockStart: '0.4rem' }}>
+              Guardar Alterações
+            </button>
           </form>
         </div>
       </dialog>
 
-      {/* Fixed Mobile Bottom Navigation */}
+      {/* Bottom Navigation Bar with Signature Centered Lime FAB */}
       <nav className="bottom-nav" aria-label="Navegação principal">
         <ul className="bottom-nav-list">
           <li>
@@ -514,8 +523,30 @@ export function App() {
               aria-current={activeTab === 'dashboard' ? 'page' : undefined}
               onClick={() => setActiveTab('dashboard')}
             >
-              <LayoutDashboard size={20} aria-hidden="true" />
+              <Home size={20} aria-hidden="true" />
               <span>Início</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="nav-btn"
+              aria-current={activeTab === 'simulator' ? 'page' : undefined}
+              onClick={() => setActiveTab('simulator')}
+            >
+              <BarChart3 size={20} aria-hidden="true" />
+              <span>Estatística</span>
+            </button>
+          </li>
+          <li className="nav-fab-wrap">
+            <button
+              type="button"
+              className="nav-fab"
+              aria-label="Lançar movimento ou ver histórico"
+              aria-current={activeTab === 'ledger' ? 'page' : undefined}
+              onClick={() => setActiveTab('ledger')}
+            >
+              <Plus size={25} strokeWidth={2.6} aria-hidden="true" />
             </button>
           </li>
           <li>
@@ -538,28 +569,6 @@ export function App() {
             >
               <Wallet size={20} aria-hidden="true" />
               <span>Carteira</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className="nav-btn"
-              aria-current={activeTab === 'simulator' ? 'page' : undefined}
-              onClick={() => setActiveTab('simulator')}
-            >
-              <SlidersHorizontal size={20} aria-hidden="true" />
-              <span>Simulador</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className="nav-btn"
-              aria-current={activeTab === 'ledger' ? 'page' : undefined}
-              onClick={() => setActiveTab('ledger')}
-            >
-              <PlusSquare size={20} aria-hidden="true" />
-              <span>Lançar</span>
             </button>
           </li>
         </ul>

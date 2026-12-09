@@ -133,13 +133,13 @@ export function BusinessesTab({
 
   return (
     <div className="stack">
-      {/* Header & Totals */}
+      {/* Totals Summary */}
       <section className="card">
-        <div className="card-header">
+        <div className="section-head">
           <div>
-            <h2 className="section-title">Motor 1 · Negócios Paralelos em Angola</h2>
-            <p className="muted" style={{ margin: '0.2rem 0 0' }}>
-              Aceleradores locais de caixa para alimentar BODIVA (Kz) e Dólar (IBKR)
+            <h2 className="section-title">Motor 1 · Negócios em Angola</h2>
+            <p className="muted" style={{ margin: '0.15rem 0 0' }}>
+              Aceleradores locais de fluxo para alimentar BODIVA e Dólar
             </p>
           </div>
           <button
@@ -148,21 +148,27 @@ export function BusinessesTab({
             onClick={() => setShowForm((v) => !v)}
             aria-expanded={showForm}
           >
-            <Plus size={16} aria-hidden="true" />
-            {showForm ? 'Fechar' : 'Adicionar Negócio'}
+            <Plus size={15} aria-hidden="true" />
+            {showForm ? 'Fechar' : 'Novo'}
           </button>
         </div>
 
-        <div className="split-grid">
-          <div className="split-cell">
-            <span>Lucro Líquido Ativo / mês</span>
-            <strong className="num" style={{ color: 'var(--brand)' }}>
-              {formatKz(activeNetTotal)}
+        <div className="grid-2">
+          <div className="card-flat">
+            <div className="muted" style={{ fontSize: '0.74rem' }}>
+              Lucro Líquido Ativo
+            </div>
+            <strong className="num" style={{ fontSize: '1.1rem', color: 'var(--lime-deep)' }}>
+              {formatKzCompact(activeNetTotal)}/mês
             </strong>
           </div>
-          <div className="split-cell">
-            <span>Em Pipeline (Planeados)</span>
-            <strong className="num">{formatKz(plannedNetTotal)}/mês</strong>
+          <div className="card-flat">
+            <div className="muted" style={{ fontSize: '0.74rem' }}>
+              Pipeline Planeado
+            </div>
+            <strong className="num" style={{ fontSize: '1.1rem' }}>
+              {formatKzCompact(plannedNetTotal)}/mês
+            </strong>
           </div>
         </div>
       </section>
@@ -175,7 +181,7 @@ export function BusinessesTab({
           </h3>
           <form className="form-stack" onSubmit={handleSubmit}>
             <div className="field">
-              <label htmlFor="biz-kind">Tipo de Negócio Paralelo</label>
+              <label htmlFor="biz-kind">Tipo de Negócio</label>
               <select
                 id="biz-kind"
                 value={kind}
@@ -190,7 +196,7 @@ export function BusinessesTab({
               <span className="field-hint">{PRESETS[kind].hint}</span>
             </div>
 
-            <div className="grid-2">
+            <div className="grid-2-responsive">
               <div className="field">
                 <label htmlFor="biz-name">Nome / Identificação *</label>
                 <input
@@ -215,7 +221,7 @@ export function BusinessesTab({
               </div>
             </div>
 
-            <div className="grid-2">
+            <div className="grid-2-responsive">
               <div className="field">
                 <label htmlFor="biz-cap">Capital Investido (Kz)</label>
                 <input
@@ -244,7 +250,7 @@ export function BusinessesTab({
 
             <div className="grid-3">
               <div className="field">
-                <label htmlFor="biz-maint">Manutenção / Stock (%)</label>
+                <label htmlFor="biz-maint">Manut./Stock (%)</label>
                 <input
                   id="biz-maint"
                   type="number"
@@ -256,7 +262,7 @@ export function BusinessesTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="biz-repl">Fundo Reposição (%)</label>
+                <label htmlFor="biz-repl">Reposição (%)</label>
                 <input
                   id="biz-repl"
                   type="number"
@@ -268,7 +274,7 @@ export function BusinessesTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="biz-other">Seguro / GPS / Gestor (%)</label>
+                <label htmlFor="biz-other">Seguro/GPS (%)</label>
                 <input
                   id="biz-other"
                   type="number"
@@ -292,23 +298,25 @@ export function BusinessesTab({
               />
             </div>
 
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary btn-lg">
               Guardar Negócio
             </button>
           </form>
         </section>
       )}
 
-      {/* Weekly Fleet Split Calculator */}
+      {/* Weekly 50/50 Fleet Split Calculator */}
       <section className="card" aria-label="Calculadora semanal da frota">
-        <div className="row-between" style={{ marginBlockEnd: '0.6rem' }}>
+        <div className="section-head">
           <div>
-            <h3 className="section-title">Divisão Semanal Obrigatória (Carro Yango 50/50)</h3>
+            <h3 className="section-title">Calculadora Semanal Frota (50/50)</h3>
             <p className="muted" style={{ margin: '0.15rem 0 0' }}>
-              Digite o valor semanal recebido do motorista para separar o que é blindado vs. lucro
+              Separe manutenção, seguro e reposição no dia que o motorista paga
             </p>
           </div>
-          <Wrench size={18} aria-hidden="true" color="var(--gold)" />
+          <span className="pastel-icon pastel-orange" aria-hidden="true">
+            <Wrench size={17} />
+          </span>
         </div>
 
         <div className="field" style={{ marginBlockEnd: '0.75rem' }}>
@@ -325,26 +333,34 @@ export function BusinessesTab({
         </div>
 
         <div className="grid-2">
-          <div className="split-cell" style={{ borderLeft: '4px solid var(--gold)' }}>
-            <span>Conta Blindada BODIVA (50% — NÃO GASTAR)</span>
-            <strong className="num">{formatKz(weeklySplit.blindedTotalKz)}</strong>
-            <span className="num">
-              Manut. {formatKzCompact(weeklySplit.maintenanceKz)} · Seg/GPS{' '}
-              {formatKzCompact(weeklySplit.insuranceGpsKz)} · Reposição{' '}
+          <div className="card-flat" style={{ borderLeft: '4px solid var(--orange)' }}>
+            <div className="muted" style={{ fontSize: '0.73rem' }}>
+              50% Conta Blindada
+            </div>
+            <strong className="num" style={{ fontSize: '1.02rem' }}>
+              {formatKz(weeklySplit.blindedTotalKz)}
+            </strong>
+            <div className="muted num" style={{ fontSize: '0.7rem', marginBlockStart: '0.2rem' }}>
+              Man. {formatKzCompact(weeklySplit.maintenanceKz)} · Seg{' '}
+              {formatKzCompact(weeklySplit.insuranceGpsKz)} · Rep{' '}
               {formatKzCompact(weeklySplit.replacementKz)}
-            </span>
+            </div>
           </div>
-          <div className="split-cell" style={{ borderLeft: '4px solid var(--brand)' }}>
-            <span>Lucro Livre p/ Investir (50%)</span>
-            <strong className="num" style={{ color: 'var(--brand)' }}>
+          <div className="card-flat" style={{ borderLeft: '4px solid var(--lime-deep)' }}>
+            <div className="muted" style={{ fontSize: '0.73rem' }}>
+              50% Lucro Livre
+            </div>
+            <strong className="num" style={{ fontSize: '1.02rem', color: 'var(--lime-deep)' }}>
               {formatKz(weeklySplit.freeProfitKz)}
             </strong>
-            <span>Vai para Compra do Próximo Carro / IBKR / BODIVA</span>
+            <div className="muted" style={{ fontSize: '0.7rem', marginBlockStart: '0.2rem' }}>
+              Vai p/ próximo carro ou Dólar
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Active & Planned Business Cards */}
+      {/* Business Cards */}
       <section className="stack" aria-label="Lista de negócios paralelos">
         {businesses.map((item) => {
           const br = calculateBusinessBreakdown(item);
@@ -352,20 +368,22 @@ export function BusinessesTab({
             <article key={item.id} className="card">
               <div className="row-between" style={{ alignItems: 'flex-start' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <span
-                      className={`badge ${item.status === 'ativo' ? 'badge-brand' : 'badge-neutral'}`}
+                      className={`badge ${item.status === 'ativo' ? 'badge-lime' : 'badge-neutral'}`}
                     >
                       {item.status === 'ativo' ? 'Ativo' : 'Planeado'}
                     </span>
-                    <span className="badge badge-gold">{BUSINESS_KIND_LABELS[item.kind]}</span>
+                    <span className="badge badge-orange">{BUSINESS_KIND_LABELS[item.kind]}</span>
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', marginBlockStart: '0.4rem' }}>{item.name}</h3>
+                  <h3 style={{ fontSize: '0.96rem', fontWeight: 800, marginBlockStart: '0.4rem' }}>
+                    {item.name}
+                  </h3>
                 </div>
                 <div style={{ display: 'flex', gap: '0.35rem' }}>
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => onToggleStatus(item.id)}
                   >
                     <CheckCircle2 size={14} aria-hidden="true" />
@@ -383,29 +401,37 @@ export function BusinessesTab({
               </div>
 
               <div className="grid-3" style={{ marginBlockStart: '0.7rem' }}>
-                <div className="split-cell">
-                  <span>Capital Investido</span>
+                <div className="card-flat">
+                  <div className="muted" style={{ fontSize: '0.72rem' }}>
+                    Capital
+                  </div>
                   <strong className="num">{formatKzCompact(item.investedCapitalKz)}</strong>
                 </div>
-                <div className="split-cell">
-                  <span>Bruto / Provisões</span>
+                <div className="card-flat">
+                  <div className="muted" style={{ fontSize: '0.72rem' }}>
+                    Bruto / Custos
+                  </div>
                   <strong className="num">
                     {formatKzCompact(br.grossKz)} / -{formatKzCompact(br.blindedReserveKz)}
                   </strong>
                 </div>
-                <div className="split-cell">
-                  <span>Lucro Líquido Livre</span>
-                  <strong className="num" style={{ color: 'var(--brand)' }}>
-                    {formatKz(br.netFreeProfitKz)}/mês
+                <div className="card-flat">
+                  <div className="muted" style={{ fontSize: '0.72rem' }}>
+                    Lucro Livre
+                  </div>
+                  <strong className="num" style={{ color: 'var(--lime-deep)' }}>
+                    {formatKzCompact(br.netFreeProfitKz)}/mês
                   </strong>
                   {br.annualizedCashOnCashPct > 0 && (
-                    <span className="num">Cash-on-Cash: {formatPct(br.annualizedCashOnCashPct, 0)} a.a.</span>
+                    <div className="muted num" style={{ fontSize: '0.7rem' }}>
+                      {formatPct(br.annualizedCashOnCashPct, 0)} a.a.
+                    </div>
                   )}
                 </div>
               </div>
 
               {item.notes && (
-                <p className="muted" style={{ margin: '0.6rem 0 0', fontSize: '0.8rem' }}>
+                <p className="muted" style={{ margin: '0.55rem 0 0', fontSize: '0.78rem' }}>
                   {item.notes}
                 </p>
               )}
@@ -414,71 +440,57 @@ export function BusinessesTab({
         })}
       </section>
 
-      {/* Strategic Matrix: Where Each Parallel Business Fits in Angola */}
+      {/* Strategic Matrix */}
       <section className="card" aria-labelledby="matrix-title">
-        <div className="card-header">
-          <div>
-            <h2 id="matrix-title" className="section-title">
-              Onde entra cada Negócio Paralelo em Angola?
-            </h2>
-            <p className="muted" style={{ margin: '0.2rem 0 0' }}>
-              Cada negócio tem um momento certo no plano de 10 anos — nunca misture as fases:
-            </p>
-          </div>
-        </div>
-
-        <div className="grid-2">
-          <div className="split-cell">
+        <h2 id="matrix-title" className="section-title" style={{ marginBlockEnd: '0.75rem' }}>
+          Onde entra cada Negócio em Angola?
+        </h2>
+        <div className="grid-2-responsive">
+          <div className="card-flat">
             <div className="row-between">
-              <strong>
-                <Briefcase size={14} aria-hidden="true" /> 1. Serviços / Freelance (USD ou Kz)
+              <strong style={{ fontSize: '0.84rem' }}>
+                <Briefcase size={14} aria-hidden="true" /> Serviços / Freelance
               </strong>
-              <span className="badge badge-brand">Meses 1–12</span>
+              <span className="badge badge-lime">M1–M12</span>
             </div>
-            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.8rem' }}>
-              Capital quase zero, margem de 70%–90%. Entra <strong>já hoje</strong> para acelerar os
-              750k → 1,1M Kz/mês sem arriscar capital. Se faturar em USD, alimenta a IBKR direto!
+            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.78rem' }}>
+              Capital quase zero, margem 70%–90%. Acelera o início já hoje (em Kz ou remoto USD).
             </p>
           </div>
 
-          <div className="split-cell">
+          <div className="card-flat">
             <div className="row-between">
-              <strong>
-                <Package size={14} aria-hidden="true" /> 2. Comércio / Importação
+              <strong style={{ fontSize: '0.84rem' }}>
+                <Package size={14} aria-hidden="true" /> Comércio / Importação
               </strong>
-              <span className="badge badge-gold">Meses 6–36</span>
+              <span className="badge badge-orange">M6–M36</span>
             </div>
-            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.8rem' }}>
-              Capital inicial menor que carro (1,5M–4M Kz). Maior giro (30%–60% a.a.), mas exige
-              venda ativa, controlo de stock e logística aduaneira. Ótimo antes ou em paralelo ao 1º
-              carro.
+            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.78rem' }}>
+              Entrada de 1,5M–4M Kz e giro rápido (30%–60% a.a.), mas exige venda ativa e stock.
             </p>
           </div>
 
-          <div className="split-cell">
+          <div className="card-flat">
             <div className="row-between">
-              <strong>
-                <Car size={14} aria-hidden="true" /> 3. Frota de Carros (Yango/Heetch)
+              <strong style={{ fontSize: '0.84rem' }}>
+                <Car size={14} aria-hidden="true" /> Frota de Carros
               </strong>
-              <span className="badge badge-gold">Anos 1,5–5</span>
+              <span className="badge badge-orange">A1,5–A5</span>
             </div>
-            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.8rem' }}>
-              Capital médio (10M Kz/carro), gera ~25%–30% a.a. líquido previsível (235k/mês/carro).
-              Teto saudável: 4 a 6 carros. Trave a compra e drene o lucro para Dólar + BODIVA!
+            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.78rem' }}>
+              ~10M Kz/carro, 235k–250k/mês líq. Trave em 4–6 carros e drene tudo p/ Dólar + BODIVA.
             </p>
           </div>
 
-          <div className="split-cell">
+          <div className="card-flat">
             <div className="row-between">
-              <strong>
-                <Building2 size={14} aria-hidden="true" /> 4. Imóveis / Quartos / Anexos
+              <strong style={{ fontSize: '0.84rem' }}>
+                <Building2 size={14} aria-hidden="true" /> Imóveis / Quartos
               </strong>
-              <span className="badge badge-blue">Anos 5–10</span>
+              <span className="badge badge-blue">A5–A10</span>
             </div>
-            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.8rem' }}>
-              Capital maior (15M–35M Kz), retorno de aluguer menor (~14%–18% a.a.), <strong>MAS</strong>{' '}
-              não deprecia como carro e dá muito menos trabalho. Entra na fase de consolidação para
-              substituir a frota!
+            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.78rem' }}>
+              15M–35M Kz, rende ~14%–18% a.a., mas não deprecia como carro e substitui a frota.
             </p>
           </div>
         </div>

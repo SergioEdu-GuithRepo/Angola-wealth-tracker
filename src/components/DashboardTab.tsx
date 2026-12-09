@@ -1,17 +1,25 @@
 import {
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Briefcase,
-  CheckCircle2,
+  ChevronRight,
   Download,
+  Globe,
   Landmark,
-  PlusCircle,
-  Settings,
   ShieldCheck,
-  TrendingUp,
+  Sparkles,
+  Wallet,
 } from 'lucide-react';
-import { formatKz, formatKzCompact, formatPct, formatUsd } from '../domain/format';
-import type { AppState, PortfolioSummary, SimulationResult } from '../domain/types';
+import {
+  formatKz,
+  formatKzCompact,
+  formatPct,
+  formatUsd,
+  LEDGER_CATEGORY_LABELS,
+} from '../domain/format';
+import type { AppState, LedgerCategory, PortfolioSummary, SimulationResult } from '../domain/types';
 
 interface DashboardTabProps {
   state: AppState;
@@ -21,6 +29,23 @@ interface DashboardTabProps {
   onOpenSettings: () => void;
   onExportExcel: () => void;
   onGoToTab: (tab: 'businesses' | 'portfolio' | 'simulator' | 'ledger') => void;
+}
+
+function txInitials(category: LedgerCategory): { text: string; tone: string } {
+  switch (category) {
+    case 'salario_aporte':
+      return { text: 'SL', tone: 'tx-avatar-teal' };
+    case 'frota_receita':
+      return { text: 'FR', tone: 'tx-avatar-lime' };
+    case 'negocio_receita':
+      return { text: 'NG', tone: 'tx-avatar-dark' };
+    case 'manutencao_frota':
+      return { text: 'MN', tone: 'tx-avatar-danger' };
+    case 'remessa_usd':
+      return { text: 'US', tone: 'tx-avatar-dark' };
+    default:
+      return { text: 'BD', tone: 'tx-avatar-teal' };
+  }
 }
 
 export function DashboardTab({
@@ -34,373 +59,272 @@ export function DashboardTab({
 }: DashboardTabProps) {
   const { config } = state;
   const targetMin = Math.max(1, config.targetPassiveMinKz);
-  const goalProgressPassivePct = Math.min(
-    100,
-    (summary.totalMonthlyPassiveRealKz / targetMin) * 100,
-  );
-  const goalProgressTotalPct = Math.min(
-    100,
-    (summary.totalMonthlyOutsideSalaryRealKz / targetMin) * 100,
-  );
+  const emergencyDone = summary.emergencyProgressPct >= 100;
 
-  const year10 = simulation.points.find((p) => p.year === 10) ?? simulation.points.at(-1);
-  const year12 = simulation.points.find((p) => p.year === 12) ?? simulation.points.at(-1);
+  // Radial gauge metrics (Phase 1 Emergency -> then 2M Goal)
+  const ringPct = emergencyDone
+    ? Math.min(100, (summary.totalMonthlyOutsideSalaryRealKz / targetMin) * 100)
+    : summary.emergencyProgressPct;
+  const ringRadius = 34;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - Math.max(0.03, ringPct / 100));
 
-  // SVG chart dimensions
-  const chartPoints = simulation.points;
-  const maxVal = Math.max(
-    1,
-    ...chartPoints.map((p) => Math.max(p.totalOutsideSalaryMixedKz, config.targetPassiveMaxKz)),
-  );
-  const W = 560;
-  const H = 190;
-  const padL = 12;
-  const padR = 12;
-  const padT = 16;
-  const padB = 26;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
+  const recentLedger = state.ledger.slice(0, 4);
 
-  const xAt = (idx: number) =>
-    chartPoints.length > 1
-      ? padL + (idx / (chartPoints.length - 1)) * plotW
-      : padL + plotW / 2;
-  const yAt = (val: number) => padT + plotH - (val / maxVal) * plotH;
+  // Key roadmap milestones strip
+  const car1Month = simulation.milestones.find((m) => m.label === 'Compra Carro #1')?.month ?? 17;
+  const car3Month = simulation.milestones.find((m) => m.label === 'Compra Carro #3')?.month ?? 35;
+  const car6Month = simulation.milestones.find((m) => m.label === 'Compra Carro #6')?.month ?? 53;
+  const activeCarsCount = state.businesses.filter(
+    (b) => b.kind === 'frota_carro' && b.status === 'ativo',
+  ).length;
 
-  const totalPath = chartPoints
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.totalOutsideSalaryRealKz).toFixed(1)}`)
-    .join(' ');
-  const passivePath = chartPoints
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.passiveMixedMonthlyKz).toFixed(1)}`)
-    .join(' ');
-  const targetY = yAt(config.targetPassiveMinKz);
+  const stripSteps = [
+    { top: 'Res.', bottom: 'M4', active: !emergencyDone },
+    { top: '1º C', bottom: `M${car1Month}`, active: emergencyDone && activeCarsCount === 0 },
+    { top: '3º C', bottom: `M${car3Month}`, active: activeCarsCount >= 1 && activeCarsCount < 3 },
+    { top: '6º C', bottom: `M${car6Month}`, active: activeCarsCount >= 3 && activeCarsCount < 6 },
+    { top: 'USD', bottom: 'A7', active: activeCarsCount >= 6 && summary.totalUsdValueUsd < 100_000 },
+    { top: '2M+', bottom: 'A10', active: summary.totalUsdValueUsd >= 100_000 },
+  ];
 
   return (
     <div className="stack">
-      {/* Hero Summary Card */}
-      <section className="card card-hero" aria-label="Resumo patrimonial">
-        <div className="row-between">
-          <div>
-            <div className="kpi-label" style={{ color: '#a7f3d0' }}>
-              Património Total (3 Motores)
-            </div>
-            <div className="kpi-value num">{formatKz(summary.totalNetWorthKz)}</div>
-            <div className="muted num">
-              ≈ {formatUsd(summary.totalNetWorthKz / config.fxUsdKz)} · Câmbio{' '}
-              {formatKz(config.fxUsdKz)}/US$
-            </div>
-          </div>
-          <div className="header-actions">
-            <button type="button" className="btn btn-sm" onClick={onOpenSettings}>
-              <Settings size={15} aria-hidden="true" />
-              Ajustar Plano
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onExportExcel}>
-              <Download size={15} aria-hidden="true" />
-              Excel
-            </button>
-          </div>
-        </div>
-
-        <hr className="divider" style={{ borderColor: 'rgba(255,255,255,0.14)' }} />
-
-        <div className="stack" style={{ gap: '0.65rem' }}>
-          <div>
-            <div className="row-between" style={{ marginBlockEnd: '0.25rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                Renda Fora do Salário vs. Meta ({formatKzCompact(config.targetPassiveMinKz)}–
-                {formatKzCompact(config.targetPassiveMaxKz)}/mês)
-              </span>
-              <strong className="num" style={{ fontSize: '0.85rem', color: '#6ee7b7' }}>
-                {formatKzCompact(summary.totalMonthlyOutsideSalaryRealKz)}/mês (
-                {formatPct(goalProgressTotalPct)})
-              </strong>
-            </div>
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{ width: `${Math.max(2, goalProgressTotalPct)}%` }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="row-between" style={{ marginBlockEnd: '0.25rem' }}>
-              <span style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
-                Só Dividendos &amp; Juros Financeiros (100% passivo)
-              </span>
-              <span className="num" style={{ fontSize: '0.8rem', color: '#fde68a' }}>
-                {formatKzCompact(summary.totalMonthlyPassiveRealKz)} real ·{' '}
-                {formatKzCompact(summary.totalMonthlyPassiveMixedKz)} misto (
-                {formatPct(goalProgressPassivePct)})
-              </span>
-            </div>
-            <div className="progress-track">
-              <div
-                className="progress-fill progress-fill-gold"
-                style={{ width: `${Math.max(1.5, goalProgressPassivePct)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Actions */}
-      <div className="grid-2">
-        <button type="button" className="btn btn-primary" onClick={onQuickAdd}>
-          <PlusCircle size={18} aria-hidden="true" />
-          Novo Lançamento (Salário / Frota / Aporte)
+      {/* Centered Hero Balance (Neo-Fintech Image 1 Style) */}
+      <section className="balance-hero" aria-label="Saldo patrimonial total">
+        <button type="button" className="account-chip" onClick={onOpenSettings}>
+          <span className="mini-card-glyph" aria-hidden="true" />
+          <span>3 Motores · Kz &amp; USD</span>
+          <ChevronRight size={14} aria-hidden="true" />
         </button>
-        <button type="button" className="btn" onClick={() => onGoToTab('simulator')}>
-          <TrendingUp size={18} aria-hidden="true" />
-          Abrir Simulador Interativo (12 Anos)
+
+        <div className="balance-caption">Património Total</div>
+        <div className="balance-figure num">{formatKz(summary.totalNetWorthKz)}</div>
+
+        <button type="button" className="savings-pill" onClick={() => onGoToTab('simulator')}>
+          <Sparkles size={13} aria-hidden="true" />
+          <span className="num">
+            Aporte {formatKzCompact(config.monthlySavingsKz)}/mês · ≈{' '}
+            {formatUsd(summary.totalNetWorthKz / config.fxUsdKz)}
+          </span>
+          <ChevronRight size={13} aria-hidden="true" />
         </button>
-      </div>
 
-      {/* Smart Alerts */}
-      <div className="stack" style={{ gap: '0.6rem' }}>
-        {summary.emergencyProgressPct < 100 ? (
-          <div className="alert alert-warn" role="status">
-            <ShieldCheck size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-            <div>
-              <strong>Fase 1 — Reserva de Emergência ({formatPct(summary.emergencyProgressPct, 0)}):</strong>{' '}
-              tem <span className="num">{formatKz(summary.emergencyBalanceKz)}</span> de{' '}
-              <span className="num">{formatKz(config.emergencyTargetKz)}</span>. Faltam{' '}
-              <strong className="num">
-                {formatKz(Math.max(0, config.emergencyTargetKz - summary.emergencyBalanceKz))}
-              </strong>{' '}
-              antes de comprar o 1º carro/negócio.
-            </div>
-          </div>
-        ) : (
-          <div className="alert alert-success" role="status">
-            <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-            <div>
-              <strong>Reserva de Emergência concluída!</strong> Pode canalizar o excedente da
-              BODIVA para o Motor 1 (Negócios/Frota) e Motor 3 (Dólar IBKR).
-            </div>
-          </div>
-        )}
+        {/* 4 Quick Action Pills */}
+        <div className="quick-actions-row">
+          <button type="button" className="quick-action-item" onClick={onQuickAdd}>
+            <span className="quick-action-pill is-lime">
+              <ArrowUpRight size={20} aria-hidden="true" />
+            </span>
+            <span className="quick-action-label">Lançar</span>
+          </button>
 
-        {summary.usEstateTaxWarning && (
-          <div className="alert alert-danger" role="alert">
-            <AlertTriangle size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-            <div>
-              <strong>Alerta US Estate Tax:</strong> tem{' '}
-              <strong className="num">{formatUsd(summary.usSitusExposureUsd)}</strong> em ativos
-              US-situs diretos (acima de US$ 60.000). Prefira ETFs Irlandeses (UCITS) na IBKR.
-            </div>
-          </div>
-        )}
-
-        {config.pendingSwiftPoolKz > 0 && (
-          <div
-            className={`alert ${summary.swiftReadyToSend ? 'alert-success' : 'alert-warn'}`}
-            role="status"
-          >
-            <ArrowUpRight size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-            <div>
-              <strong>Lote SWIFT para IBKR:</strong>{' '}
-              <span className="num">{formatUsd(summary.swiftPoolUsd, 0)}</span> acumulados (taxa
-              efetiva de <strong className="num">{formatPct(summary.swiftEffectiveFeePct)}</strong>).{' '}
-              {summary.swiftReadyToSend
-                ? 'Lote pronto! Pode enviar via SWIFT bancário em seu nome.'
-                : `Continue a acumular até ${formatUsd(config.swiftBatchTargetUsd)} para manter o SWIFT barato.`}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* 3 Engines Breakdown */}
-      <section className="grid-3" aria-label="Resumo dos 3 Motores">
-        <article className="card">
-          <div className="row-between">
-            <span className="kpi-label">Motor 1 · Negócios</span>
-            <Briefcase size={16} aria-hidden="true" color="var(--gold)" />
-          </div>
-          <div className="kpi-value num">{formatKzCompact(summary.monthlyActiveBusinessNetKz)}</div>
-          <div className="kpi-sub">
-            Lucro líquido/mês ({state.businesses.filter((b) => b.status === 'ativo').length} ativos ·{' '}
-            {formatKzCompact(summary.totalBusinessesCapitalKz)} alocados)
-          </div>
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ marginBlockStart: '0.65rem', width: '100%' }}
+            className="quick-action-item"
             onClick={() => onGoToTab('businesses')}
           >
-            Gerir Frota &amp; Negócios
-          </button>
-        </article>
-
-        <article className="card">
-          <div className="row-between">
-            <span className="kpi-label">Motor 2 · BODIVA Kz</span>
-            <Landmark size={16} aria-hidden="true" color="var(--brand)" />
-          </div>
-          <div className="kpi-value num">{formatKzCompact(summary.totalBodivaKz)}</div>
-          <div className="kpi-sub">
-            Juro líq. est.: {formatKzCompact(summary.monthlyBodivaIncomeNominalKz)}/mês nom. ·{' '}
-            {formatKzCompact(summary.fleetReserveBalanceKz)} blindado frota
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ marginBlockStart: '0.65rem', width: '100%' }}
-            onClick={() => onGoToTab('portfolio')}
-          >
-            Ver Títulos &amp; Fundos
-          </button>
-        </article>
-
-        <article className="card">
-          <div className="row-between">
-            <span className="kpi-label">Motor 3 · Dólar IBKR</span>
-            <TrendingUp size={16} aria-hidden="true" color="var(--blue)" />
-          </div>
-          <div className="kpi-value num">{formatUsd(summary.totalUsdValueUsd)}</div>
-          <div className="kpi-sub">
-            ≈ {formatKzCompact(summary.totalUsdValueKz)} ({formatPct(summary.usdShareOfFinancialPct, 0)}{' '}
-            da carteira financeira)
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ marginBlockStart: '0.65rem', width: '100%' }}
-            onClick={() => onGoToTab('portfolio')}
-          >
-            Gerir ETFs &amp; SWIFT
-          </button>
-        </article>
-      </section>
-
-      {/* Projected Trajectory Preview */}
-      <section className="card" aria-label="Trajetória projetada para 12 anos">
-        <div className="card-header">
-          <div>
-            <h2 className="section-title">Trajetória do Plano ({config.simulator.monthlySavingsKz / 1000}k Kz/mês + {config.simulator.targetCars} Carros)</h2>
-            <p className="muted" style={{ margin: '0.2rem 0 0' }}>
-              Linha verde: renda total fora do salário (REAL) · Linha dourada: só dividendos/juros
-              (Misto)
-            </p>
-          </div>
-          {simulation.firstMonthReach2MTotal && (
-            <span className="badge badge-brand">
-              2M/mês no Ano {(simulation.firstMonthReach2MTotal / 12).toFixed(1).replace('.', ',')}
+            <span className="quick-action-pill">
+              <ArrowDownLeft size={20} aria-hidden="true" />
             </span>
-          )}
-        </div>
+            <span className="quick-action-label">Negócios</span>
+          </button>
 
-        <div className="chart-box">
-          <svg
-            className="chart-svg"
-            viewBox={`0 0 ${W} ${H}`}
-            role="img"
-            aria-label="Gráfico de evolução da renda mensal projetada ao longo de 12 anos"
+          <button
+            type="button"
+            className="quick-action-item"
+            onClick={() => onGoToTab('portfolio')}
           >
-            {/* Target 2M dashed line */}
-            <line
-              x1={padL}
-              y1={targetY}
-              x2={W - padR}
-              y2={targetY}
-              stroke="#10b981"
-              strokeWidth="1.2"
-              strokeDasharray="5 4"
-              opacity="0.7"
-            />
-            <text x={padL + 4} y={targetY - 5} fill="#10b981" fontSize="10" fontWeight="700">
-              Meta {formatKzCompact(config.targetPassiveMinKz)}/mês
-            </text>
+            <span className="quick-action-pill">
+              <ArrowLeftRight size={19} aria-hidden="true" />
+            </span>
+            <span className="quick-action-label">USD/Kz</span>
+          </button>
 
-            {/* Total Outside Salary Path */}
-            <path d={totalPath} fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" />
-
-            {/* Financial Passive Path */}
-            <path
-              d={passivePath}
-              fill="none"
-              stroke="#f59e0b"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-
-            {/* X axis year labels */}
-            {chartPoints.map((p, i) => (
-              <g key={p.year}>
-                <circle cx={xAt(i)} cy={yAt(p.totalOutsideSalaryRealKz)} r="3.5" fill="#10b981" />
-                <circle cx={xAt(i)} cy={yAt(p.passiveMixedMonthlyKz)} r="3" fill="#f59e0b" />
-                <text
-                  x={xAt(i)}
-                  y={H - 6}
-                  textAnchor="middle"
-                  fill="currentColor"
-                  opacity="0.65"
-                  fontSize="10"
-                >
-                  A{p.year}
-                </text>
-              </g>
-            ))}
-          </svg>
-        </div>
-
-        <div className="grid-2" style={{ marginBlockStart: '0.75rem' }}>
-          {year10 && (
-            <div className="split-cell">
-              <span>Projeção Ano 10 ({year10.cars} carros)</span>
-              <strong className="num">
-                {formatKzCompact(year10.totalOutsideSalaryRealKz)}/mês total ·{' '}
-                {formatKzCompact(year10.passiveMixedMonthlyKz)} só fin.
-              </strong>
-              <span className="num">
-                Carteira Fin.: {formatKzCompact(year10.totalFinancialKz)} (
-                {formatUsd(year10.usdPortfolioUsd)} em USD)
-              </span>
-            </div>
-          )}
-          {year12 && (
-            <div className="split-cell">
-              <span>Projeção Ano 12 (Vendendo frota p/ 100% passivo)</span>
-              <strong className="num">
-                {formatKzCompact(year12.exitSalePassiveMixedMonthlyKz)}/mês só dividendos/juros
-              </strong>
-              <span className="num">
-                ({formatKzCompact(year12.exitSalePassiveRealMonthlyKz)}/mês 100% real em USD/OT-TX)
-              </span>
-            </div>
-          )}
+          <button type="button" className="quick-action-item" onClick={onExportExcel}>
+            <span className="quick-action-pill">
+              <Download size={19} aria-hidden="true" />
+            </span>
+            <span className="quick-action-label">Excel</span>
+          </button>
         </div>
       </section>
 
-      {/* Budget Rule Reminder */}
-      <section className="card">
-        <div className="row-between">
+      {/* Lime Progress Card with Circular Radial Ring (Image 2 Style) */}
+      <section className="lime-progress-card" aria-label="Progresso da meta atual">
+        <div>
+          <div className="lime-banner-kicker">
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>{emergencyDone ? 'Rumo à Liberdade Financeira' : 'Fase 1 · Reserva de Emergência'}</span>
+          </div>
+          <h2 className="lime-banner-title">
+            {emergencyDone ? 'Progresso para 2M–3M Kz/mês' : 'Construir Base de 3M Kz'}
+          </h2>
+          <div className="lime-banner-sub num">
+            {emergencyDone
+              ? `Atual: ${formatKzCompact(summary.totalMonthlyOutsideSalaryRealKz)}/mês fora do salário`
+              : `${formatKzCompact(summary.emergencyBalanceKz)} de ${formatKzCompact(config.emergencyTargetKz)} · Faltam ${formatKzCompact(Math.max(0, config.emergencyTargetKz - summary.emergencyBalanceKz))}`}
+          </div>
+        </div>
+
+        <div className="ring-wrap" aria-hidden="true">
+          <svg width="86" height="86" viewBox="0 0 86 86">
+            <circle
+              cx="43"
+              cy="43"
+              r={ringRadius}
+              fill="none"
+              stroke="rgba(255,255,255,0.55)"
+              strokeWidth="9"
+            />
+            <circle
+              cx="43"
+              cy="43"
+              r={ringRadius}
+              fill="none"
+              stroke="#65a30d"
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              transform="rotate(-90 43 43)"
+            />
+          </svg>
+          <div className="ring-center">
+            <strong className="num">{Math.round(ringPct)}%</strong>
+            <span>{emergencyDone ? 'meta' : 'base'}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Critical Alerts (Estate Tax / SWIFT) */}
+      {summary.usEstateTaxWarning && (
+        <div className="alert alert-danger" role="alert">
+          <AlertTriangle size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <h2 className="section-title">Regra Mensal do Salário</h2>
-            <p className="muted" style={{ margin: '0.2rem 0 0' }}>
-              Salário de <strong className="num">{formatKz(config.monthlySalaryKz)}</strong> dividido
-              no dia do pagamento:
-            </p>
-          </div>
-          <span className="badge badge-blue num">
-            Poupança: {formatPct((config.monthlySavingsKz / Math.max(1, config.monthlySalaryKz)) * 100, 0)}
-          </span>
-        </div>
-        <div className="split-grid" style={{ marginBlockStart: '0.65rem' }}>
-          <div className="split-cell">
-            <span>Custo de Vida (Teto)</span>
-            <strong className="num">
-              {formatKz(Math.max(0, config.monthlySalaryKz - config.monthlySavingsKz))}
-            </strong>
-          </div>
-          <div className="split-cell">
-            <span>Aporte Obrigatório (Dia 1)</span>
-            <strong className="num" style={{ color: 'var(--brand)' }}>
-              {formatKz(config.monthlySavingsKz)}
-            </strong>
+            <strong>Alerta US Estate Tax:</strong>{' '}
+            <span className="num">{formatUsd(summary.usSitusExposureUsd)}</span> em ativos US-situs
+            (&gt; US$ 60k). Migre para ETFs Irlandeses (UCITS).
           </div>
         </div>
+      )}
+
+      {/* 2x2 Pastel-Icon Metric Cards (Image 2 Style) */}
+      <section className="grid-2" aria-label="Resumo dos 3 motores">
+        <article className="metric-card" onClick={() => onGoToTab('businesses')} style={{ cursor: 'pointer' }}>
+          <div className="metric-card-top">
+            <span className="metric-title">Motor 1<br />Negócios</span>
+            <span className="pastel-icon pastel-orange" aria-hidden="true">
+              <Briefcase size={17} />
+            </span>
+          </div>
+          <div>
+            <div className="metric-big num">{formatKzCompact(summary.monthlyActiveBusinessNetKz)}</div>
+            <div className="metric-unit">lucro/mês · {state.businesses.filter((b) => b.status === 'ativo').length} ativos</div>
+          </div>
+        </article>
+
+        <article className="metric-card" onClick={() => onGoToTab('portfolio')} style={{ cursor: 'pointer' }}>
+          <div className="metric-card-top">
+            <span className="metric-title">Motor 2<br />BODIVA Kz</span>
+            <span className="pastel-icon pastel-lime" aria-hidden="true">
+              <Landmark size={17} />
+            </span>
+          </div>
+          <div>
+            <div className="metric-big num">{formatKzCompact(summary.totalBodivaKz)}</div>
+            <div className="metric-unit">juro ~{formatKzCompact(summary.monthlyBodivaIncomeNominalKz)}/mês</div>
+          </div>
+        </article>
+
+        <article className="metric-card" onClick={() => onGoToTab('portfolio')} style={{ cursor: 'pointer' }}>
+          <div className="metric-card-top">
+            <span className="metric-title">Motor 3<br />Cofre USD</span>
+            <span className="pastel-icon pastel-blue" aria-hidden="true">
+              <Globe size={17} />
+            </span>
+          </div>
+          <div>
+            <div className="metric-big num">{formatUsd(summary.totalUsdValueUsd)}</div>
+            <div className="metric-unit">≈ {formatKzCompact(summary.totalUsdValueKz)}</div>
+          </div>
+        </article>
+
+        <article className="metric-card" onClick={() => onGoToTab('simulator')} style={{ cursor: 'pointer' }}>
+          <div className="metric-card-top">
+            <span className="metric-title">Só Dividendos<br />&amp; Juros</span>
+            <span className="pastel-icon pastel-purple" aria-hidden="true">
+              <Wallet size={17} />
+            </span>
+          </div>
+          <div>
+            <div className="metric-big num">{formatKzCompact(summary.totalMonthlyPassiveMixedKz)}</div>
+            <div className="metric-unit">
+              mês ({formatPct((summary.totalMonthlyPassiveMixedKz / targetMin) * 100, 1)} da meta)
+            </div>
+          </div>
+        </article>
+      </section>
+
+      {/* Horizontal Milestone Strip (Image 2 Calendar-Pill Style) */}
+      <section className="card" aria-label="Linha do tempo do plano">
+        <div className="section-head">
+          <h2 className="section-title">Jornada dos 10 Anos</h2>
+          <button type="button" className="link-action" onClick={() => onGoToTab('simulator')}>
+            Simular <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="strip-row">
+          {stripSteps.map((step) => (
+            <div key={step.top} className={`strip-pill ${step.active ? 'is-active' : ''}`}>
+              <span>{step.top}</span>
+              <strong className="num">{step.bottom}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Transaction History Preview (Image 1 Style) */}
+      <section className="card" aria-label="Últimos lançamentos">
+        <div className="section-head">
+          <h2 className="section-title">Últimos Lançamentos</h2>
+          <button type="button" className="link-action" onClick={() => onGoToTab('ledger')}>
+            Ver todos <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+
+        {recentLedger.length === 0 ? (
+          <p className="muted">Nenhum lançamento ainda. Toque no botão verde central para registar.</p>
+        ) : (
+          <div>
+            {recentLedger.map((tx) => {
+              const isOut = tx.category === 'manutencao_frota';
+              const av = txInitials(tx.category);
+              return (
+                <div key={tx.id} className="tx-row">
+                  <div className="tx-left">
+                    <div className={`tx-avatar ${av.tone}`} aria-hidden="true">
+                      {av.text}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="tx-title">{tx.note}</div>
+                      <div className="tx-sub num">{tx.date}</div>
+                    </div>
+                  </div>
+                  <div className="tx-right">
+                    <span className={`tx-amount num ${isOut ? 'tx-amount-out' : 'tx-amount-in'}`}>
+                      {isOut ? '-' : '+'}
+                      {formatKzCompact(tx.amountKz)}
+                    </span>
+                    <span className="tx-sub">
+                      {LEDGER_CATEGORY_LABELS[tx.category].split(' ')[0]}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

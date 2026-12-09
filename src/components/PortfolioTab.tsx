@@ -49,7 +49,6 @@ export function PortfolioTab({
   const [showAddBodiva, setShowAddBodiva] = useState(false);
   const [showAddUsd, setShowAddUsd] = useState(false);
 
-  // Add BODIVA form
   const [bName, setBName] = useState('');
   const [bKind, setBKind] = useState<BodivaKind>('bt');
   const [bInst, setBInst] = useState('BODIVA / BFA');
@@ -57,7 +56,6 @@ export function PortfolioTab({
   const [bYield, setBYield] = useState('17.5');
   const [bTax, setBTax] = useState('10');
 
-  // Add USD form
   const [uTicker, setUTicker] = useState('VWRA');
   const [uName, setUName] = useState('Vanguard FTSE All-World UCITS (Irlanda)');
   const [uCat, setUCat] = useState<UsdAssetCategory>('etf_irlanda_acum');
@@ -113,7 +111,7 @@ export function PortfolioTab({
 
   return (
     <div className="stack">
-      {/* Sub-navigation pills */}
+      {/* Pills: Motor 2 BODIVA vs Motor 3 USD */}
       <div className="pill-tabs" role="group" aria-label="Alternar entre BODIVA e Dólar IBKR">
         <button
           type="button"
@@ -121,8 +119,7 @@ export function PortfolioTab({
           aria-pressed={section === 'bodiva'}
           onClick={() => setSection('bodiva')}
         >
-          <Landmark size={14} aria-hidden="true" /> Motor 2 · BODIVA &amp; Fundos Kz (
-          {formatKzCompact(summary.totalBodivaKz)})
+          <Landmark size={14} aria-hidden="true" /> BODIVA Kz ({formatKzCompact(summary.totalBodivaKz)})
         </button>
         <button
           type="button"
@@ -130,30 +127,29 @@ export function PortfolioTab({
           aria-pressed={section === 'usd'}
           onClick={() => setSection('usd')}
         >
-          <Globe size={14} aria-hidden="true" /> Motor 3 · Dólar IBKR (
-          {formatUsd(summary.totalUsdValueUsd)})
+          <Globe size={14} aria-hidden="true" /> Dólar IBKR ({formatUsd(summary.totalUsdValueUsd)})
         </button>
       </div>
 
       {section === 'bodiva' ? (
         <div className="stack">
-          {/* Emergency Fund Progress */}
+          {/* Emergency Fund Card */}
           <section className="card">
-            <div className="row-between" style={{ marginBlockEnd: '0.45rem' }}>
+            <div className="section-head">
               <div>
-                <h2 className="section-title">Reserva de Emergência (Meta Fase 1)</h2>
+                <h2 className="section-title">Reserva de Emergência (Fase 1)</h2>
                 <p className="muted" style={{ margin: '0.15rem 0 0' }}>
-                  Mantenha em Fundo de Liquidez ou BT 91 dias antes de investir em veículos
+                  Mantenha em Fundo de Liquidez ou BT 91d antes de comprar veículos
                 </p>
               </div>
-              <span className="badge badge-brand num">
+              <span className="badge badge-lime num">
                 {formatPct(summary.emergencyProgressPct, 0)}
               </span>
             </div>
-            <div className="progress-track" style={{ marginBlockEnd: '0.4rem' }}>
+            <div className="progress-track" style={{ marginBlockEnd: '0.45rem' }}>
               <div
                 className="progress-fill"
-                style={{ width: `${Math.max(2, summary.emergencyProgressPct)}%` }}
+                style={{ width: `${Math.max(3, summary.emergencyProgressPct)}%` }}
               />
             </div>
             <div className="row-between muted num">
@@ -164,15 +160,12 @@ export function PortfolioTab({
 
           {/* BODIVA Holdings */}
           <section className="card">
-            <div className="card-header">
+            <div className="section-head">
               <div>
-                <h2 className="section-title">Títulos do Tesouro &amp; Fundos (Angola)</h2>
+                <h2 className="section-title">Títulos &amp; Fundos (Angola)</h2>
                 <p className="muted" style={{ margin: '0.15rem 0 0' }}>
-                  Juro líq. est.:{' '}
-                  <strong className="num">{formatKz(summary.monthlyBodivaIncomeNominalKz)}/mês</strong>{' '}
-                  nominal ·{' '}
-                  <strong className="num">{formatKz(summary.monthlyBodivaIncomeRealKz)}/mês</strong>{' '}
-                  real/indexado USD
+                  Juro líq.: <strong className="num">{formatKzCompact(summary.monthlyBodivaIncomeNominalKz)}/mês</strong>{' '}
+                  nom. · <strong className="num">{formatKzCompact(summary.monthlyBodivaIncomeRealKz)}/mês</strong> real
                 </p>
               </div>
               <button
@@ -181,13 +174,13 @@ export function PortfolioTab({
                 onClick={() => setShowAddBodiva((v) => !v)}
               >
                 <Plus size={15} aria-hidden="true" />
-                {showAddBodiva ? 'Fechar' : 'Novo Ativo Kz'}
+                {showAddBodiva ? 'Fechar' : 'Novo'}
               </button>
             </div>
 
             {showAddBodiva && (
               <form className="form-stack" onSubmit={handleCreateBodiva} style={{ marginBlockEnd: '1rem' }}>
-                <div className="grid-2">
+                <div className="grid-2-responsive">
                   <div className="field">
                     <label htmlFor="b-name">Nome do Título / Fundo *</label>
                     <input
@@ -230,7 +223,7 @@ export function PortfolioTab({
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="b-bal">Saldo Inicial (Kz)</label>
+                    <label htmlFor="b-bal">Saldo (Kz)</label>
                     <input
                       id="b-bal"
                       type="number"
@@ -242,7 +235,7 @@ export function PortfolioTab({
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="b-yield">Taxa Bruta (% a.a.)</label>
+                    <label htmlFor="b-yield">Taxa (% a.a.)</label>
                     <input
                       id="b-yield"
                       type="number"
@@ -268,8 +261,8 @@ export function PortfolioTab({
                   />
                 </div>
 
-                <button type="submit" className="btn btn-primary">
-                  Adicionar à Carteira BODIVA
+                <button type="submit" className="btn btn-primary btn-lg">
+                  Adicionar à BODIVA
                 </button>
               </form>
             )}
@@ -279,22 +272,18 @@ export function PortfolioTab({
                 const netMonthlyNom =
                   (h.balanceKz * (h.annualYieldPct / 100) * (1 - h.taxPct / 100)) / 12;
                 return (
-                  <div
-                    key={h.id}
-                    className="split-cell"
-                    style={{ border: '1px solid var(--border)', padding: '0.8rem' }}
-                  >
+                  <div key={h.id} className="card-flat" style={{ padding: '0.85rem' }}>
                     <div className="row-between" style={{ alignItems: 'flex-start' }}>
                       <div>
                         <span
-                          className={`badge ${h.isUsdIndexed ? 'badge-blue' : h.kind === 'fundo_frota' ? 'badge-gold' : 'badge-brand'}`}
+                          className={`badge ${h.isUsdIndexed ? 'badge-blue' : h.kind === 'fundo_frota' ? 'badge-orange' : 'badge-lime'}`}
                         >
                           {BODIVA_KIND_LABELS[h.kind]}
                         </span>
-                        <h3 style={{ fontSize: '0.94rem', marginBlockStart: '0.35rem' }}>
+                        <h3 style={{ fontSize: '0.92rem', fontWeight: 800, marginBlockStart: '0.35rem' }}>
                           {h.name}
                         </h3>
-                        <span className="muted">
+                        <span className="muted" style={{ fontSize: '0.76rem' }}>
                           {h.institution} · {formatPct(h.annualYieldPct)} a.a. (IAC {h.taxPct}%)
                         </span>
                       </div>
@@ -308,7 +297,7 @@ export function PortfolioTab({
                       </button>
                     </div>
 
-                    <div className="grid-2" style={{ marginBlockStart: '0.65rem', alignItems: 'end' }}>
+                    <div className="grid-2-responsive" style={{ marginBlockStart: '0.65rem', alignItems: 'end' }}>
                       <div className="field">
                         <label htmlFor={`bal-${h.id}`}>Saldo Atual (Kz)</label>
                         <input
@@ -323,9 +312,14 @@ export function PortfolioTab({
                           }
                         />
                       </div>
-                      <div className="split-cell" style={{ background: 'var(--surface)' }}>
-                        <span>Rendimento Mensal Est. (pós-IAC)</span>
-                        <strong className="num" style={{ color: 'var(--brand)' }}>
+                      <div
+                        className="card-flat"
+                        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+                      >
+                        <div className="muted" style={{ fontSize: '0.72rem' }}>
+                          Rendimento Mensal Est.
+                        </div>
+                        <strong className="num" style={{ color: 'var(--lime-deep)' }}>
                           {formatKz(netMonthlyNom)}/mês
                         </strong>
                       </div>
@@ -338,23 +332,24 @@ export function PortfolioTab({
         </div>
       ) : (
         <div className="stack">
-          {/* SWIFT Batch Efficiency Tracker */}
+          {/* SWIFT Batch Calculator */}
           <section className="card">
-            <div className="row-between" style={{ marginBlockEnd: '0.5rem' }}>
+            <div className="section-head">
               <div>
-                <h2 className="section-title">Controlo de Lote SWIFT → Interactive Brokers</h2>
+                <h2 className="section-title">Lote SWIFT → Interactive Brokers</h2>
                 <p className="muted" style={{ margin: '0.15rem 0 0' }}>
-                  Evite perder 10%–35% em taxas: acumule até{' '}
-                  <strong>{formatUsd(config.swiftBatchTargetUsd)}</strong> antes de enviar via
-                  banco em seu nome (nunca AirTM/RedotPay)
+                  Acumule até <strong>{formatUsd(config.swiftBatchTargetUsd)}</strong> antes de
+                  enviar (nunca via AirTM/RedotPay)
                 </p>
               </div>
-              <Send size={18} aria-hidden="true" color="var(--blue)" />
+              <span className="pastel-icon pastel-blue" aria-hidden="true">
+                <Send size={17} />
+              </span>
             </div>
 
-            <div className="grid-2" style={{ marginBlockEnd: '0.7rem' }}>
+            <div className="grid-2-responsive" style={{ marginBlockEnd: '0.7rem' }}>
               <div className="field">
-                <label htmlFor="swift-pool">Valor acumulado em Kz para próximo envio SWIFT</label>
+                <label htmlFor="swift-pool">Acumulado em Kz p/ próximo SWIFT</label>
                 <input
                   id="swift-pool"
                   type="number"
@@ -365,31 +360,33 @@ export function PortfolioTab({
                   onChange={(e) => onUpdateSwiftPool(Math.max(0, Number(e.target.value) || 0))}
                 />
               </div>
-              <div className="split-cell">
-                <span>Equivalente USD / Taxa SWIFT ({formatUsd(config.swiftFeeUsd)})</span>
+              <div className="card-flat">
+                <div className="muted" style={{ fontSize: '0.72rem' }}>
+                  Lote USD / Taxa ({formatUsd(config.swiftFeeUsd)})
+                </div>
                 <strong className="num">
                   {formatUsd(swift.poolUsd, 0)} ·{' '}
-                  <span style={{ color: swift.readyToSend ? 'var(--brand)' : 'var(--gold)' }}>
+                  <span style={{ color: swift.readyToSend ? 'var(--lime-deep)' : 'var(--orange)' }}>
                     {swift.poolUsd > 0 ? formatPct(swift.effectiveFeePct) : '—'}
                   </span>
                 </strong>
-                <span>
+                <div className="muted" style={{ fontSize: '0.72rem' }}>
                   {swift.readyToSend
-                    ? 'Custo ótimo (<1,5%)! Pronto para transferir.'
-                    : `Faltam ${formatUsd(Math.max(0, config.swiftBatchTargetUsd - swift.poolUsd), 0)} p/ lote ideal.`}
-                </span>
+                    ? 'Pronto para envio SWIFT (<1,5%)!'
+                    : `Faltam ${formatUsd(Math.max(0, config.swiftBatchTargetUsd - swift.poolUsd), 0)}`}
+                </div>
               </div>
             </div>
 
             <div className="progress-track">
               <div
                 className="progress-fill progress-fill-blue"
-                style={{ width: `${Math.max(2, swift.progressPct)}%` }}
+                style={{ width: `${Math.max(3, swift.progressPct)}%` }}
               />
             </div>
           </section>
 
-          {/* US Estate Tax Safety Indicator */}
+          {/* Estate Tax Shield Alert */}
           <div className={`alert ${summary.usEstateTaxWarning ? 'alert-danger' : 'alert-success'}`}>
             {summary.usEstateTaxWarning ? (
               <AlertTriangle size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
@@ -397,23 +394,22 @@ export function PortfolioTab({
               <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
             )}
             <div>
-              <strong>Escudo Sucessório (US Estate Tax · Limite US$ 60.000):</strong> exposição
-              atual em ativos US-situs ={' '}
+              <strong>Escudo Sucessório (US Estate Tax · US$ 60k):</strong> exposição US-situs ={' '}
               <strong className="num">{formatUsd(summary.usSitusExposureUsd)}</strong> /{' '}
               <span className="num">{formatUsd(US_ESTATE_TAX_THRESHOLD_USD)}</span>. ETFs
-              Irlandeses (UCITS como <code>CSPX</code>, <code>VWRA</code>, <code>IB01</code>) são
-              isentos (0% Estate Tax) e cortam o IR nos EUA de 30% para 15% (ou 0% em T-Bills).
+              Irlandeses (<code>CSPX</code>, <code>VWRA</code>, <code>IB01</code>) são 100% isentos
+              e reduzem o IR americano para 15% (ou 0% em T-Bills).
             </div>
           </div>
 
-          {/* USD Holdings List */}
+          {/* USD Holdings */}
           <section className="card">
-            <div className="card-header">
+            <div className="section-head">
               <div>
                 <h2 className="section-title">Carteira em Dólar (IBKR)</h2>
                 <p className="muted" style={{ margin: '0.15rem 0 0' }}>
-                  Total: <strong className="num">{formatUsd(summary.totalUsdValueUsd, 2)}</strong> (≈{' '}
-                  <span className="num">{formatKz(summary.totalUsdValueKz)}</span>)
+                  <strong className="num">{formatUsd(summary.totalUsdValueUsd, 2)}</strong> (≈{' '}
+                  <span className="num">{formatKzCompact(summary.totalUsdValueKz)}</span>)
                 </p>
               </div>
               <button
@@ -422,13 +418,13 @@ export function PortfolioTab({
                 onClick={() => setShowAddUsd((v) => !v)}
               >
                 <Plus size={15} aria-hidden="true" />
-                {showAddUsd ? 'Fechar' : 'Novo Ativo USD'}
+                {showAddUsd ? 'Fechar' : 'Novo'}
               </button>
             </div>
 
             {showAddUsd && (
               <form className="form-stack" onSubmit={handleCreateUsd} style={{ marginBlockEnd: '1rem' }}>
-                <div className="grid-2">
+                <div className="grid-2-responsive">
                   <div className="field">
                     <label htmlFor="u-ticker">Ticker *</label>
                     <input
@@ -469,7 +465,7 @@ export function PortfolioTab({
 
                 <div className="grid-3">
                   <div className="field">
-                    <label htmlFor="u-shares">Qtd. Cotas</label>
+                    <label htmlFor="u-shares">Cotas</label>
                     <input
                       id="u-shares"
                       type="number"
@@ -493,7 +489,7 @@ export function PortfolioTab({
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="u-div">DY Bruto (%)</label>
+                    <label htmlFor="u-div">DY (%)</label>
                     <input
                       id="u-div"
                       type="number"
@@ -506,7 +502,7 @@ export function PortfolioTab({
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary">
+                <button type="submit" className="btn btn-primary btn-lg">
                   Adicionar à IBKR
                 </button>
               </form>
@@ -516,20 +512,16 @@ export function PortfolioTab({
               {usdHoldings.map((h) => {
                 const valUsd = h.shares * h.currentPriceUsd;
                 return (
-                  <div
-                    key={h.id}
-                    className="split-cell"
-                    style={{ border: '1px solid var(--border)', padding: '0.8rem' }}
-                  >
+                  <div key={h.id} className="card-flat" style={{ padding: '0.85rem' }}>
                     <div className="row-between" style={{ alignItems: 'flex-start' }}>
                       <div>
                         <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                           <span className="badge badge-blue">{h.ticker}</span>
-                          <span className={`badge ${h.isUsSitus ? 'badge-danger' : 'badge-brand'}`}>
+                          <span className={`badge ${h.isUsSitus ? 'badge-danger' : 'badge-lime'}`}>
                             {h.isUsSitus ? 'US-Situs (30% IR)' : `Irlanda (${h.whtPct}% IR)`}
                           </span>
                         </div>
-                        <h3 style={{ fontSize: '0.92rem', marginBlockStart: '0.35rem' }}>
+                        <h3 style={{ fontSize: '0.9rem', fontWeight: 800, marginBlockStart: '0.35rem' }}>
                           {h.name}
                         </h3>
                       </div>
@@ -563,7 +555,7 @@ export function PortfolioTab({
                         />
                       </div>
                       <div className="field">
-                        <label htmlFor={`pr-${h.id}`}>Preço Atual (US$)</label>
+                        <label htmlFor={`pr-${h.id}`}>Preço (US$)</label>
                         <input
                           id={`pr-${h.id}`}
                           type="number"
@@ -580,10 +572,17 @@ export function PortfolioTab({
                           }
                         />
                       </div>
-                      <div className="split-cell" style={{ background: 'var(--surface)' }}>
-                        <span>Posição Total</span>
+                      <div
+                        className="card-flat"
+                        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+                      >
+                        <div className="muted" style={{ fontSize: '0.72rem' }}>
+                          Total
+                        </div>
                         <strong className="num">{formatUsd(valUsd, 0)}</strong>
-                        <span className="num">≈ {formatKzCompact(valUsd * config.fxUsdKz)}</span>
+                        <div className="muted num" style={{ fontSize: '0.7rem' }}>
+                          ≈ {formatKzCompact(valUsd * config.fxUsdKz)}
+                        </div>
                       </div>
                     </div>
                   </div>
